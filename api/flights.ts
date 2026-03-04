@@ -71,21 +71,53 @@ function getMockFlights(number: string, dateStr: string): FlightOption[] {
 }
 
 async function fetchFlightsFromAeroDataBox(apiKey: string, number: string, dateStr: string): Promise<FlightOption[]> {
-  const res = await fetch(
-    `https://aerodatabox.p.rapidapi.com/flights/number/${number}/${dateStr}`,
-    { headers: { 'X-RapidAPI-Key': apiKey, 'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com' } }
-  )
-  if (!res.ok) return []
-  const data = await res.json()
-  const departures = data?.departure ?? data?.departures ?? []
-  return (Array.isArray(departures) ? departures : [departures]).slice(0, 5).map((f: Record<string, unknown>, i: number) => ({
-    id: (f as { id?: string }).id ?? `ad-${i}`,
-    number: String((f as { number?: { iata ?? string } }).number?.iata ?? number),
-    departureTime: String((f as { departure?.scheduledTimeLocal?: string }).departure?.scheduledTimeLocal ?? '08:00').slice(11, 16),
-    departureDate: dateStr,
-    origin: String((f as { departure?.airport?.iata?: string }).departure?.airport?.iata ?? 'SFO'),
-    destination: String((f as { arrival?.airport?.iata?: string }).arrival?.airport?.iata ?? 'ORD'),
-    terminal: String((f as { departure?.terminal?: string }).departure?.terminal ?? 'Terminal 1'),
-    duration: String((f as { duration?: string }).duration ?? '4h 35m'),
-  }))
+  // Use Flight History & Schedule endpoint by number with a 1-day window.
+  const url = `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(
+    number,
+  )}/${dateStr}/${dateStr}`
+
+  const res = await fetch(url, {
+    headers: {
+      'X-RapidAPI-Key': apiKey,
+      'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com',
+    },
+  })
+
+  if (!res.ok) {
+    return []
+  }
+
+  const data: unknown = await res.json()
+  const rawList: any[] = Array.isArray(data)
+    ? data
+    : Array.isArray((data as any)?.flights)
+      ? (data as any).flights
+      : []
+
+  return rawList.slice(0, 5).map((f: any, i: number): FlightOption => {
+    const num = (f.number && (f.number.iata || f.number.default || f.number)) || number
+    const dep = f.departure || {}
+    const arr = f.arrival || {}
+    const depAirport = dep.airport || {}
+    const arrAirport = arr.airport || {}
+
+    const scheduledLocal: string =
+      dep.scheduledTimeLocal || dep.scheduledTime || dep.scheduledTimeUtc || ''
+
+    const timePart =
+      scheduledLocal && typeof scheduledLocal === 'string'
+        ? scheduledLocal.slice(11, 16)
+        : '08:00'
+
+    return {
+      id: f.id || f.flightId || `ad-${i}`,
+      number: String(num || number),
+      departureTime: timePart,
+      departureDate: dateStr,
+      origin: String(depAirport.iata || depAirport.icao || 'SFO'),
+      destination: String(arrAirport.iata || arrAirport.icao || 'ORD'),
+      terminal: String(dep.terminal || 'Terminal 1'),
+      duration: String(f.duration || f.blockTime || '4h 35m'),
+    }
+  })
 }
