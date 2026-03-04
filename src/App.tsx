@@ -17,7 +17,6 @@ function App() {
   const [flightNumber, setFlightNumber] = useState('')
   const [homeZip, setHomeZip] = useState('')
   const [date, setDate] = useState(today())
-  const [flights, setFlights] = useState<FlightOption[]>([])
   const [selectedFlight, setSelectedFlight] = useState<FlightOption | null>(null)
   const [result, setResult] = useState<DepartureResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -33,7 +32,6 @@ function App() {
         setLoading(false)
         return
       }
-      setFlights(list)
       setSelectedFlight(list[0])
       setStep(2)
     } catch (e) {
@@ -76,7 +74,6 @@ function App() {
     setStep(1)
     setResult(null)
     setSelectedFlight(null)
-    setFlights([])
     setError(null)
   }, [])
 

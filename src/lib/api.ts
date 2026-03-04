@@ -3,7 +3,7 @@ import type { DepartureResult } from '../types/api'
 
 function apiBase(): string {
   if (typeof window !== 'undefined') return window.location.origin
-  return process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'
+  return 'http://localhost:3000'
 }
 
 export async function fetchFlights(number: string, date: string): Promise<{ flights: FlightOption[] }> {
