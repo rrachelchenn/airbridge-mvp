@@ -18,6 +18,7 @@ function App() {
   const [homeZip, setHomeZip] = useState('')
   const [date, setDate] = useState(today())
   const [selectedFlight, setSelectedFlight] = useState<FlightOption | null>(null)
+  const [overrideDepartureTime, setOverrideDepartureTime] = useState<string | null>(null)
   const [result, setResult] = useState<DepartureResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -33,6 +34,7 @@ function App() {
         return
       }
       setSelectedFlight(list[0])
+      setOverrideDepartureTime(null)
       setStep(2)
     } catch (e) {
       // With client-side fallback in fetchFlights, we should not land here often.
@@ -60,6 +62,7 @@ function App() {
   const handleStep2Edit = useCallback(() => {
     setStep(1)
     setError(null)
+    setOverrideDepartureTime(null)
   }, [])
 
   const handleLockIn = useCallback(async () => {
@@ -71,7 +74,7 @@ function App() {
         flightNumber: selectedFlight.number,
         homeZip: homeZip.trim(),
         date,
-        departureTime: selectedFlight.departureTime,
+        departureTime: overrideDepartureTime || selectedFlight.departureTime,
       })
       setResult(data)
       setStep('result')
@@ -145,6 +148,8 @@ function App() {
                   flight={selectedFlight}
                   onContinue={handleStep2Continue}
                   onChange={handleStep2Edit}
+                  adjustedTime={overrideDepartureTime}
+                  onAdjustedTimeChange={setOverrideDepartureTime}
                 />
               )}
               {step === 3 && selectedFlight && (

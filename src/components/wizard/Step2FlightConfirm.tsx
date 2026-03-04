@@ -4,9 +4,17 @@ type Step2FlightConfirmProps = {
   flight: FlightOption
   onContinue: () => void
   onChange: () => void
+  adjustedTime: string | null
+  onAdjustedTimeChange: (value: string) => void
 }
 
-export function Step2FlightConfirm({ flight, onContinue, onChange }: Step2FlightConfirmProps) {
+export function Step2FlightConfirm({
+  flight,
+  onContinue,
+  onChange,
+  adjustedTime,
+  onAdjustedTimeChange,
+}: Step2FlightConfirmProps) {
   const dateLabel = flight.departureDate
     ? new Date(flight.departureDate + 'T12:00:00').toLocaleDateString('en-US', {
         weekday: 'short',
@@ -43,7 +51,20 @@ export function Step2FlightConfirm({ flight, onContinue, onChange }: Step2Flight
         <div className="mt-3 rounded-2xl border border-white/15 bg-white/5 p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-xl font-semibold text-slate-50">{flight.departureTime}</div>
+              <div className="flex items-baseline gap-2">
+                <div className="text-xl font-semibold text-slate-50">
+                  {adjustedTime || flight.departureTime}
+                </div>
+                <label className="text-[11px] text-slate-400">
+                  <span className="sr-only">Adjust departure time</span>
+                  <input
+                    type="time"
+                    value={adjustedTime || flight.departureTime}
+                    onChange={(e) => onAdjustedTimeChange(e.target.value)}
+                    className="ml-1 rounded-lg border border-white/10 bg-slate-900/60 px-2 py-1 text-xs text-slate-100 focus:outline-none"
+                  />
+                </label>
+              </div>
               <div className="mt-1 text-sm text-slate-300">
                 {flight.origin} → {flight.destination} · {flight.terminal}
               </div>
