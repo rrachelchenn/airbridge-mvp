@@ -94,7 +94,7 @@ async function fetchFlightsFromAeroDataBox(apiKey: string, number: string, dateS
       ? (data as any).flights
       : []
 
-  return rawList.slice(0, 5).map((f: any, i: number): FlightOption => {
+  const mapped = rawList.map((f: any, i: number) => {
     const num = (f.number && (f.number.iata || f.number.default || f.number)) || number
     const dep = f.departure || {}
     const arr = f.arrival || {}
@@ -109,7 +109,45 @@ async function fetchFlightsFromAeroDataBox(apiKey: string, number: string, dateS
         ? scheduledLocal.slice(11, 16)
         : '08:00'
 
-    return {
+    // Try to compute a more accurate duration from scheduled times.
+    const arrivalLocal: string =
+      arr.scheduledTimeLocal || arr.scheduledTime || arr.scheduledTimeUtc || ''
+
+    let durationLabel = '4h 35m'
+    const depDateIso = scheduledLocal && typeof scheduledLocal === 'string' ? scheduledLocal : null
+    const arrDateIso = arrivalLocal && typeof arrivalLocal === 'string' ? arrivalLocal : null
+
+    if (depDateIso && arrDateIso) {
+      const depDate = new Date(depDateIso)
+      const arrDate = new Date(arrDateIso)
+      const minutes = Math.max(0, Math.round((arrDate.getTime() - depDate.getTime()) / 60000))
+      if (Number.isFinite(minutes) && minutes > 0) {
+        const h = Math.floor(minutes / 60)
+        const m = minutes % 60
+        durationLabel = `${h}h ${m.toString().padStart(2, '0')}m`
+      }
+    } else if (typeof f.duration === 'number' && Number.isFinite(f.duration)) {
+      // Some variants use duration in minutes.
+      const minutes = f.duration
+      const h = Math.floor(minutes / 60)
+      const m = minutes % 60
+      durationLabel = `${h}h ${m.toString().padStart(2, '0')}m`
+    } else if (typeof f.blockTime === 'number' && Number.isFinite(f.blockTime)) {
+      const minutes = f.blockTime
+      const h = Math.floor(minutes / 60)
+      const m = minutes % 60
+      durationLabel = `${h}h ${m.toString().padStart(2, '0')}m`
+    } else if (typeof f.duration === 'string') {
+      durationLabel = f.duration
+    }
+
+    const sortMinutes = (() => {
+      if (!depDateIso) return Number.POSITIVE_INFINITY
+      const d = new Date(depDateIso)
+      return d.getHours() * 60 + d.getMinutes()
+    })()
+
+    const option: FlightOption = {
       id: f.id || f.flightId || `ad-${i}`,
       number: String(num || number),
       departureTime: timePart,
@@ -117,7 +155,14 @@ async function fetchFlightsFromAeroDataBox(apiKey: string, number: string, dateS
       origin: String(depAirport.iata || depAirport.icao || 'SFO'),
       destination: String(arrAirport.iata || arrAirport.icao || 'ORD'),
       terminal: String(dep.terminal || 'Terminal 1'),
-      duration: String(f.duration || f.blockTime || '4h 35m'),
+      duration: durationLabel,
     }
+
+    return { option, sortMinutes }
   })
+
+  // Prefer the earliest departure in the day so we don't accidentally pick a later leg.
+  mapped.sort((a, b) => a.sortMinutes - b.sortMinutes)
+
+  return mapped.slice(0, 5).map((x) => x.option)
 }
