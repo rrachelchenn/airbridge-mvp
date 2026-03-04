@@ -22,17 +22,38 @@ npm run preview   # serve dist/
 
 See **[DEPLOY.md](./DEPLOY.md)** for step-by-step: push to a new GitHub repo and deploy on Vercel (one-click after connecting the repo).
 
+## Happy-path flow (interactive)
+
+1. **Step 1 — Input**  
+   User enters flight number, home address (ZIP), and departure date. SFO only. “Search by route” is hidden.
+
+2. **Step 2 — Flight confirmation**  
+   App fetches the matching flight (mock/cached or AeroDataBox when `AERODATABOX_API_KEY` is set). First match is auto-selected; user can edit and re-search.
+
+3. **Step 3 — Preferences**  
+   Transport fixed to Uber/Lyft, risk fixed to “Just Right.” Optional baggage/children toggles (cosmetic). **“Lock In My Departure Time”** calls the backend.
+
+4. **Result panel**  
+   Shows **“Leave at 6:12 AM”** (or computed time) with a confidence badge, then three cards:
+   - **Home → Curb** (traffic + pickup buffer) — e.g. “Google Routes · updated 4:05 PM”
+   - **Curb → TSA** (bag drop + TSA wait) — e.g. “MyTSA · updated 4:10 PM”
+   - **TSA → Gate** (walking time) — “SFO terminal data”
+
+## Backend API (Vercel serverless)
+
+- **`GET /api/flights?number=UA542&date=YYYY-MM-DD`** — Returns matching flights for the demo (SFO). Use `AERODATABOX_API_KEY` for live data.
+- **`POST /api/departure`** — Body: `{ flightNumber, homeZip, date, departureTime? }`. Calls traffic (Mapbox with `MAPBOX_ACCESS_TOKEN` or fallback), TSA (MyTSA-style feed or fallback), and returns leave-by time + three segments with source attribution. Fallbacks keep the demo working if a feed fails.
+
+For **local dev with API**, run `vercel dev` so both the Vite app and `/api` routes run. On Vercel, the same repo serves the app and the API.
+
 ## Features
 
-- **Fixed 375px container** — Centered phone-style viewport; all interactive elements are touch-optimized (min 44×44px).
-- **Unified ETA logic** — `calculateDeparture(baseBoardingTime, tierId, breakdown)` applies tier buffers: 99% (+45 min), 92% (+20 min), 75% (+5 min).
-- **Leave Now card** — Shows recommended departure time with a short pulse animation when the tier changes (Framer Motion).
-- **Confidence Tier dock** — Sticky at the bottom (“thumb zone”) with three cards; tap (i) on a card to open a bottom-sheet with tier details.
-- **Journey Blueprint** — Vertical, scrollable timeline: Traffic, TSA Security, Gate Walk, and Your buffer (Total Window = T + S + W + buffer).
-- **Mobile meta tags** — Viewport, `apple-mobile-web-app-capable`, status bar style, and `apple-touch-icon` (see `index.html`).
+- **Fixed 375px container** — Centered phone-style viewport; touch-optimized (min 44×44px).
+- **Wizard** — Step 1 → 2 → 3 → result; start over from result.
+- **Source attribution** — Each journey segment shows where the number came from and “updated X”.
+- **Mobile meta tags** — Viewport, `apple-mobile-web-app-capable`, status bar style, `apple-touch-icon` (see `index.html`).
 
 ## Tech stack
 
-- React 19, TypeScript, Vite 5
-- Tailwind CSS 3, Framer Motion
-- No backend; ETA inputs and “live” variance are simulated in the client.
+- React 19, TypeScript, Vite 5, Tailwind CSS 3, Framer Motion
+- Vercel serverless: `api/flights.ts`, `api/departure.ts` (optional AeroDataBox, Mapbox, MyTSA; fallbacks for demo)
