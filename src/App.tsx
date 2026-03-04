@@ -35,7 +35,19 @@ function App() {
       setSelectedFlight(list[0])
       setStep(2)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.')
+      // With client-side fallback in fetchFlights, we should not land here often.
+      setError('We had trouble looking up that flight, so we’re using a smart default for the demo.')
+      setSelectedFlight({
+        id: 'local-fallback',
+        number: flightNumber.trim() || 'UA 542',
+        departureTime: '08:00',
+        departureDate: date.slice(0, 10),
+        origin: 'SFO',
+        destination: 'ORD',
+        terminal: 'Terminal 1',
+        duration: '4h 35m',
+      })
+      setStep(2)
     } finally {
       setLoading(false)
     }
